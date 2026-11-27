@@ -1,0 +1,11 @@
+# Allow-list: only source, scripts and docs are published.
+# (Test renders in this folder are screenshots of a real desktop - never commit them.)
+*
+!.gitignore
+!LICENSE
+!README.md
+!*.cs
+!*.csproj
+!app.manifest
+!install.ps1
+!undo.cmd

@@ -6,7 +6,7 @@ A Windows 11 desktop mod that brings an iOS/macOS "Liquid Glass" feel to Windows
   refracting glass rim: lens bending at the edge, a hint of colour dispersion and a specular highlight.
 - **Dock magnification** – hovered taskbar icons grow up to 2.2× and push their neighbours apart, macOS-dock style.
 - **Rounded maximized windows** – smooth anti-aliased corners on maximized/fullscreen windows that show the real wallpaper.
-- **Ctrl+Space search** – a liquid-glass Spotlight-style bar that morphs as results change: apps, open windows,
+- **Alt+Space search** – a liquid-glass Spotlight-style bar that morphs as results change: apps, open windows,
   files (Windows Search index), browser bookmarks, a calculator and web search. The backdrop is live, so the glass
   reacts to whatever moves behind it.
 - **Ask Claude** – type a question and an "Ask Claude" pill appears; press Enter and the bar shrinks into a thinking
@@ -37,7 +37,7 @@ dotnet build -c Release
 
 | Key | Action |
 |---|---|
-| Ctrl+Space | Open/close the search bar |
+| Alt+Space | Open/close the search bar |
 | ↑ / ↓, Tab | Move through results (scroll an answer in Ask mode) |
 | Enter | Open the result, ask Claude, or send a follow-up |
 | ← → Home End, Ctrl+←/→, Shift+… | Caret movement and selection |

@@ -13,7 +13,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-// Global "spotlight": Ctrl+Space opens a liquid-glass search bar. iOS-style glass: clear body, bezel lensing with
+// Global "spotlight": Alt+Space opens a liquid-glass search bar. iOS-style glass: clear body, bezel lensing with
 // chromatic dispersion, angle-dependent specular edge, adaptive tint, soft shadow - and it MORPHS (spring height,
 // sliding selection highlight, fade in/out) as the results change.
 sealed partial class Spot : Form
@@ -83,7 +83,7 @@ sealed partial class Spot : Form
         anim.Tick += (s, e) => Tick();
         _ = Handle;
         Task.Run(LoadApps);
-        // warm up the JIT + thread pool so the very first Ctrl+Space opens instantly
+        // warm up the JIT + thread pool so the very first Alt+Space opens instantly
         try
         {
             int mg = (int)(M * S); snapW = W + 2 * mg; snapH = maxH + 2 * mg;
@@ -95,7 +95,7 @@ sealed partial class Spot : Form
         SetWindowDisplayAffinity(Handle, 0x11);          // WDA_EXCLUDEFROMCAPTURE: lets us capture the live backdrop without seeing ourselves
     }
 
-    protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); RegisterHotKey(Handle, 0x5A17, 0x2 | 0x4000, 0x20); }   // Ctrl+Space
+    protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); if (!RegisterHotKey(Handle, 0x5A17, 0x1 | 0x4000, 0x20)) try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "lgt-hotkey.log"), DateTime.Now + " Alt+Space is taken by another app" + Environment.NewLine); } catch { } }   // Alt+Space (MOD_ALT | MOD_NOREPEAT)
     protected override void OnHandleDestroyed(EventArgs e) { UnregisterHotKey(Handle, 0x5A17); base.OnHandleDestroyed(e); }
     protected override void WndProc(ref Message m) { if (m.Msg == 0x312 && (int)m.WParam == 0x5A17) { Toggle(); return; } base.WndProc(ref m); }
     [DllImport("user32")] static extern IntPtr GetForegroundWindow();
@@ -133,7 +133,7 @@ sealed partial class Spot : Form
     protected override bool ShowWithoutActivation => false;
 
     void Toggle() { if (Visible && !closing) Close_(); else Open(); }
-    // click-away / Esc: morph closed but keep an Ask answer (it keeps streaming); Ctrl+Space brings it back
+    // click-away / Esc: morph closed but keep an Ask answer (it keeps streaming); Alt+Space brings it back
     void Close_() { if (!Visible) return; if (FpsLog != null) File.AppendAllText(FpsLog, "CLOSE " + DateTime.Now.ToString("HH:mm:ss.fff") + Environment.NewLine + Environment.StackTrace + Environment.NewLine); closing = true; Interlocked.Increment(ref serial); dirty = true; }   // fades out, then hides in Tick()
 
     // ---------- open: grab the screen behind the bar ----------

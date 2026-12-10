@@ -31,6 +31,10 @@ dotnet build -c Release
 .\install.ps1      # copies to %LOCALAPPDATA%\LiquidGlassTaskbar and starts it at login
 ```
 
+To switch everything off for the rest of the day, run
+`%LOCALAPPDATA%\LiquidGlassTaskbar\LiquidGlassTaskbar.exe --pause-today`: it stops the app and TranslucentTB, stays off
+if you reboot, and turns itself back on at midnight (or at your next login).
+
 `undo.cmd` stops the app, restores the stock taskbar, removes autostart and uninstalls TranslucentTB.
 
 ## Keys

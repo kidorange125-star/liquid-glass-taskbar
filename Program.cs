@@ -480,10 +480,55 @@ static class P
         SetWindowPos(f.Handle, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040);   // keep above the taskbar
     }
 
+    // ---- pause for the rest of today ----
+    static string PauseFile => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LiquidGlassTaskbar", "paused-until.txt");
+    static DateTime? PausedUntil()
+    {
+        try { if (System.IO.File.Exists(PauseFile) && DateTime.TryParse(System.IO.File.ReadAllText(PauseFile).Trim(), null, System.Globalization.DateTimeStyles.RoundtripKind, out var d)) return d; } catch { }
+        return null;
+    }
+    static void RunHidden(string exe, string args)
+    {
+        try { using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, args) { CreateNoWindow = true, UseShellExecute = false }); p?.WaitForExit(15000); } catch { }
+    }
+    static void StopTranslucentTB()
+    {
+        RunHidden("taskkill.exe", "/IM TranslucentTB.exe");                // polite close: it restores the taskbar itself
+        Thread.Sleep(1500);
+        foreach (var p in System.Diagnostics.Process.GetProcessesByName("TranslucentTB")) try { p.Kill(); } catch { }
+    }
+    static void PauseUntil(DateTime until)
+    {
+        System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(PauseFile));
+        System.IO.File.WriteAllText(PauseFile, until.ToString("o"));
+        int me = Environment.ProcessId;
+        foreach (var p in System.Diagnostics.Process.GetProcessesByName("LiquidGlassTaskbar")) if (p.Id != me) try { p.Kill(); p.WaitForExit(3000); } catch { }
+        StopTranslucentTB();
+        ApplyAll(0); Sweep();
+        // turn back on by itself: a one-time task at midnight (runs at next login/wake if the PC is off then)
+        string exe = Environment.ProcessPath;
+        string ps = "Register-ScheduledTask -TaskName 'LiquidGlassTaskbar Resume' -Force " +
+                    $"-Trigger (New-ScheduledTaskTrigger -Once -At '{until:yyyy-MM-ddTHH:mm:ss}') " +
+                    $"-Action (New-ScheduledTaskAction -Execute '{exe}' -Argument '--resume') " +
+                    "-Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries) | Out-Null";
+        RunHidden("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -Command \"" + ps + "\"");
+    }
+
     [STAThread]
     static void Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "--restore") { ApplyAll(0); Sweep(); return; }
+        if (args.Length > 0 && args[0] == "--pause-today") { PauseUntil(DateTime.Today.AddDays(1)); return; }
+        if (args.Length > 0 && args[0] == "--resume")
+        {   // fired by the one-time scheduled task (or by hand): clear the pause, bring TranslucentTB back, then run normally
+            try { System.IO.File.Delete(PauseFile); } catch { }
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", @"shell:AppsFolder\28017CharlesMilette.TranslucentTB_v826wp6bftszj!TranslucentTB")); } catch { }
+            RunHidden("schtasks.exe", "/Delete /TN \"LiquidGlassTaskbar Resume\" /F");
+        }
+        else if (PausedUntil() is DateTime until && DateTime.Now < until)
+        {   // paused (e.g. started at login on the paused day): keep everything off
+            StopTranslucentTB(); ApplyAll(0); Sweep(); return;
+        }
         Dump = args.Length > 0 && args[0] == "--dump";
         CapsVisible = args.Length > 1 && args[1] == "--caps-visible";
         using var mutex =new Mutex(true, "LiquidGlassTaskbar.Single", out bool first);

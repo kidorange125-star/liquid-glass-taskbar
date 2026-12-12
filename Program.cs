@@ -408,6 +408,9 @@ static class P
         ReleaseDC(IntPtr.Zero, sdc);
         Marshal.Copy(bits, shot, 0, shot.Length);
         Array.Clear(outBuf, 0, outBuf.Length);
+        bool fullscreen = ForegroundIsFullscreen();
+        if (Glass && !fullscreen)
+        {
 
         float hx = (tw - 2 * MARGIN) / 2f, hy = (th - 2 * MARGIN) / 2f;
         float cx = tw / 2f, cy = PAD + th / 2f;
@@ -454,7 +457,8 @@ static class P
             byte w = 3;
             outBuf[i] = w; outBuf[i + 1] = w; outBuf[i + 2] = w; outBuf[i + 3] = w;
         }
-        DrawZoom(tw, H, tr.L, top, th);
+        }
+        if (Dock && !fullscreen) DrawZoom(tw, H, tr.L, top, th);
         if (Dump && ++dumpFrames == 40)
         {
             using var bmp = new Bitmap(tw, H, PixelFormat.Format32bppArgb);
@@ -478,6 +482,38 @@ static class P
         if (!ok && !logged) { logged = true; System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "lgt.log"), "ULW failed " + Marshal.GetLastWin32Error()); }
         ReleaseDC(IntPtr.Zero, sdc2);
         SetWindowPos(f.Handle, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040);   // keep above the taskbar
+    }
+
+    // ---- feature switches: %LOCALAPPDATA%\LiquidGlassTaskbar\features.ini (lines like "glass=off") ----
+    static bool Glass = Feature("glass"), Dock = Feature("dock"), Corners_ = Feature("corners");
+    static bool Feature(string name)
+    {
+        try
+        {
+            string ini = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LiquidGlassTaskbar", "features.ini");
+            if (!System.IO.File.Exists(ini)) return true;
+            foreach (var raw in System.IO.File.ReadAllLines(ini))
+            {
+                var l = raw.Trim(); int eq = l.IndexOf('='); if (eq < 0 || l.StartsWith("#") || l.StartsWith(";")) continue;
+                if (l[..eq].Trim().Equals(name, StringComparison.OrdinalIgnoreCase))
+                    return !(l[(eq + 1)..].Trim().ToLowerInvariant() is "off" or "false" or "0" or "no");
+            }
+        }
+        catch { }
+        return true;
+    }
+
+    // true when the foreground window covers its whole monitor (games, video, F11 browsers)
+    [DllImport("user32")] static extern IntPtr GetForegroundWindow();
+    static bool ForegroundIsFullscreen()
+    {
+        IntPtr h = GetForegroundWindow();
+        if (h == IntPtr.Zero || !GetWindowRect(h, out RECT r)) return false;
+        var sb = new System.Text.StringBuilder(64); GetClassName(h, sb, 64);
+        if (sb.ToString() is "Progman" or "WorkerW" or "Shell_TrayWnd") return false;
+        var mi = new MONINFO { Size = Marshal.SizeOf<MONINFO>() };
+        if (!GetMonitorInfo(MonitorFromWindow(h, 2), ref mi)) return false;
+        return r.L <= mi.Mon.L && r.T <= mi.Mon.T && r.R >= mi.Mon.R && r.B >= mi.Mon.B;
     }
 
     // ---- pause for the rest of today ----
@@ -550,7 +586,8 @@ static class P
         if (args.Length > 1 && args[0] == "--field-test") { var ft = new Spot(); Thread.Sleep(1500); ft.TestField(args[1]); return; }
         var spot = new Spot();
         int tick = 0;
-        var scanner = new Thread(() => { while (true) { IntPtr t = FindWindow("Shell_TrayWnd", null); if (t != IntPtr.Zero) ScanIcons(t); Thread.Sleep(700); } }) { IsBackground = true };
+        if (!Glass && !Dock) f.Hide();              // plain transparency: no overlay at all
+        var scanner = new Thread(() => { while (Dock) { IntPtr t = FindWindow("Shell_TrayWnd", null); if (t != IntPtr.Zero) ScanIcons(t); Thread.Sleep(700); } }) { IsBackground = true };
         scanner.SetApartmentState(ApartmentState.MTA); scanner.Start();
         var timer = new System.Windows.Forms.Timer { Interval = 16 };
         timer.Tick += (s, e) =>
@@ -558,8 +595,8 @@ static class P
             IntPtr tray = FindWindow("Shell_TrayWnd", null);
             if (tray == IntPtr.Zero) return;
             if (++tick % 60 == 0) ApplyAll(2);      // reapply (explorer restarts / theme changes)
-            if (tick % 6 == 0) { try { Corners(f.Handle, false); } catch { } }
-            try { Frame(f, tray); } catch { }
+            if (tick % 6 == 0) { try { Corners(f.Handle, !Corners_ || ForegroundIsFullscreen()); } catch { } }
+            if (Glass || Dock) { try { Frame(f, tray); } catch { } }
         };
         timer.Start();
         Application.ApplicationExit += (s, e) => { ApplyAll(0); Corners(f.Handle, true); };

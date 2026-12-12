@@ -31,6 +31,16 @@ dotnet build -c Release
 .\install.ps1      # copies to %LOCALAPPDATA%\LiquidGlassTaskbar and starts it at login
 ```
 
+Each part can be switched off in `%LOCALAPPDATA%\LiquidGlassTaskbar\features.ini` (restart the app after editing):
+
+```ini
+glass=off     # refracting glass rim on the taskbar (the taskbar stays plainly transparent via TranslucentTB)
+dock=off      # dock-style icon magnification
+corners=off   # rounded corners on maximized windows
+```
+
+The overlays also hide automatically whenever a fullscreen app (game, video, F11 browser) is in front.
+
 To switch everything off for the rest of the day, run
 `%LOCALAPPDATA%\LiquidGlassTaskbar\LiquidGlassTaskbar.exe --pause-today`: it stops the app and TranslucentTB, stays off
 if you reboot, and turns itself back on at midnight (or at your next login).
